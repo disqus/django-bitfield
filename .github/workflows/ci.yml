@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   ci:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
@@ -25,9 +25,10 @@ jobs:
     steps:
       - name: Set up PostgreSQL
         run: |
-          echo 'local all all peer map=mymap' | sudo tee /etc/postgresql/14/main/pg_hba.conf
-          echo "mymap $(id -un) postgres" | sudo tee /etc/postgresql/14/main/pg_ident.conf
-          sudo /etc/init.d/postgresql restart 14
+          PG_VERSION=$(ls /etc/postgresql)
+          echo 'local all all peer map=mymap' | sudo tee /etc/postgresql/$PG_VERSION/main/pg_hba.conf
+          echo "mymap $(id -un) postgres" | sudo tee /etc/postgresql/$PG_VERSION/main/pg_ident.conf
+          sudo /etc/init.d/postgresql restart $PG_VERSION
           createdb -U postgres bitfield
       - uses: actions/checkout@v3
       - uses: actions/setup-python@v4
