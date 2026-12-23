@@ -1,6 +1,9 @@
 from __future__ import absolute_import
 
+import os.path
 import pickle
+import subprocess
+import sys
 
 from django.db import connection, models
 from django.db.models import F
@@ -230,6 +233,19 @@ class BitFieldTest(TestCase):
         instance = BitFieldTestModel.objects.get(pk=instance.pk)
         self.assertTrue(instance.flags.FLAG_1)
 
+    def test_update_with_subclass(self):
+        class CustomBit(Bit):
+            pass
+
+        class CustomBitHandler(BitHandler):
+            pass
+
+        for value in (CustomBit(1), CustomBitHandler(2, ('FLAG_0', 'FLAG_1'))):
+            instance = BitFieldTestModel.objects.create(flags=0)
+            BitFieldTestModel.objects.filter(pk=instance.pk).update(flags=F('flags').bitor(value))
+            instance = BitFieldTestModel.objects.get(pk=instance.pk)
+            self.assertEqual(int(instance.flags), 2)
+
     def test_negate(self):
         BitFieldTestModel.objects.create(flags=BitFieldTestModel.flags.FLAG_0 | BitFieldTestModel.flags.FLAG_1)
         BitFieldTestModel.objects.create(flags=BitFieldTestModel.flags.FLAG_1)
@@ -357,6 +373,10 @@ class CompositeBitFieldTest(TestCase):
         self.assertEqual(hasattr(inst.flags, 'flag_4'),
             hasattr(inst.flags_2, 'flag_4'))
 
+    def test_not_adapted_as_first_field(self):
+        inst = CompositeBitFieldTestModel()
+        self.assertFalse(hasattr(inst.flags, '__conform__'))
+
 
 class BitFormFieldTest(TestCase):
     def test_form_new_invalid(self):
@@ -442,3 +462,13 @@ class BitFieldListFilterTest(TestCase):
         changelist = self.get_changelist(
             {'flags': str(BitFieldTestModel.flags.FLAG_1.mask)})
         self.assertEqual(set(changelist.queryset), {obj_2, obj_3})
+
+
+class ImportTest(TestCase):
+    def test_does_not_import_sqlite(self):
+        code = (
+            "import sys; from django.conf import settings; settings.configure(); "
+            "import bitfield; sys.exit('sqlite3' in sys.modules)"
+        )
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        self.assertEqual(subprocess.call([sys.executable, '-c', code], cwd=root), 0)
