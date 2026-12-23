@@ -22,6 +22,13 @@ class Bit(object):
     #         return 'Yes'
     #     return 'No'
 
+    def __conform__(self, protocol):
+        # Lets sqlite3 adapt this object without a registered adapter.
+        # psycopg2 calls this too, but needs its registered adapter instead.
+        from sqlite3 import PrepareProtocol
+        if protocol is PrepareProtocol:
+            return int(self)
+
     def __int__(self):
         return self.mask
 
@@ -147,6 +154,13 @@ class BitHandler(object):
     def __str__(self):
         return str(self._value)
 
+    def __conform__(self, protocol):
+        # Lets sqlite3 adapt this object without a registered adapter.
+        # psycopg2 calls this too, but needs its registered adapter instead.
+        from sqlite3 import PrepareProtocol
+        if protocol is PrepareProtocol:
+            return int(self)
+
     def __int__(self):
         return self._value
 
@@ -243,14 +257,7 @@ class BitHandler(object):
 from django.core.exceptions import ImproperlyConfigured
 
 # We need to register adapters in order to prevent
-# "ProgrammingError: can't adapt type"
-try:
-    from django.db.backends.sqlite3.base import Database
-    Database.register_adapter(Bit, lambda x: int(x))
-    Database.register_adapter(BitHandler, lambda x: int(x))
-except ImproperlyConfigured:
-    pass
-
+# "ProgrammingError: can't adapt type". SQLite uses __conform__ instead.
 try:
     from django.db.backends.postgresql.base import Database
 except ImproperlyConfigured:

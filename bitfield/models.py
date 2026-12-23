@@ -178,6 +178,9 @@ class CompositeBitFieldWrapper(object):
     def __getattr__(self, attr):
         if attr == 'fields':
             return super(CompositeBitFieldWrapper, self).__getattr__(attr)
+        if attr == '__conform__':
+            # Otherwise sqlite3 would store only the first field's flags.
+            raise AttributeError(attr)
 
         for field in self.fields:
             if hasattr(field, attr):
